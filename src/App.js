@@ -111,7 +111,6 @@ function App() {
       const contract = await getContract();
       const record = await contract.getRecord(Number(id));
 
-      // ✅ SHOW FULL SCREEN POPUP
       alert(`\n📌 STUDENT DETAILS\n\nID: ${record[0]}\nName: ${record[1]}\nMarks: ${record[2]}`);
 
       setStep(4);
@@ -199,15 +198,7 @@ function App() {
   return (
     <div className="App">
 
-      <div className="progress-container">
-        {["Connect", "Manage", "View", "Done"].map((label, index) => (
-          <div key={index} className={`step ${step >= index + 1 ? "active" : ""}`}>
-            <div className="circle">{index + 1}</div>
-            <p>{label}</p>
-          </div>
-        ))}
-      </div>
-
+      {/* ✅ Title */}
       <div className="title">
         <img
           src="https://cdn-icons-png.flaticon.com/512/3135/3135755.png"
@@ -217,6 +208,7 @@ function App() {
         <h1 className="gradient-text">Blockchain Based Student Record System</h1>
       </div>
 
+      {/* ✅ Wallet Connect */}
       {!account ? (
         <button className="connect-btn" onClick={connectWallet}>
           Connect Wallet
@@ -225,6 +217,7 @@ function App() {
         <button className="connect-btn connected">Connected ✅</button>
       )}
 
+      {/* ✅ Input Fields */}
       <div className="form">
         <input placeholder="Student ID" value={id} onChange={(e) => setId(e.target.value)} />
         <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
@@ -271,10 +264,8 @@ function App() {
       </div>
 
       <ToastContainer position="top-right" autoClose={2000} />
-
     </div>
   );
 }
 
 export default App;
-
