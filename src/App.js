@@ -2,6 +2,13 @@ import React, { useState } from "react";
 import { ethers } from "ethers";
 import "./App.css";
 
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+
+// ✅ Excel Export
+import * as XLSX from "xlsx";
+import { saveAs } from "file-saver";
+
 const CONTRACT_ADDRESS = "0xA2C65C02c461C80FdD483feA42D41D0db718f39C";
 
 const ABI = [
@@ -61,6 +68,7 @@ function App() {
   const [marks, setMarks] = useState("");
   const [records, setRecords] = useState([]);
   const [step, setStep] = useState(1);
+  const [showRecords, setShowRecords] = useState(false);
 
   // ✅ Connect Wallet
   const connectWallet = async () => {
@@ -70,8 +78,9 @@ function App() {
       });
       setAccount(accounts[0]);
       setStep(2);
+      toast.success("✅ Wallet connected!");
     } else {
-      alert("Please install MetaMask!");
+      toast.error("❌ Please install MetaMask!");
     }
   };
 
@@ -85,13 +94,14 @@ function App() {
   // ✅ Add Record
   const addRecord = async () => {
     try {
+      toast.info("⏳ Adding record...");
       const contract = await getContract();
       const tx = await contract.addRecord(Number(id), name, Number(marks));
       await tx.wait();
-      alert("✅ Record added!");
+      toast.success("✅ Record added!");
       setStep(3);
     } catch (err) {
-      alert("❌ Error: " + err.message);
+      toast.error("❌ " + err.message);
     }
   };
 
@@ -100,45 +110,51 @@ function App() {
     try {
       const contract = await getContract();
       const record = await contract.getRecord(Number(id));
-      alert(`🎓 ID: ${record[0]} | Name: ${record[1]} | Marks: ${record[2]}`);
+
+      // ✅ SHOW FULL SCREEN POPUP
+      alert(`\n📌 STUDENT DETAILS\n\nID: ${record[0]}\nName: ${record[1]}\nMarks: ${record[2]}`);
+
       setStep(4);
     } catch (err) {
-      alert("❌ Error: " + err.message);
+      toast.error("❌ " + err.message);
     }
   };
 
   // ✅ Update Record
   const updateRecord = async () => {
     try {
+      toast.info("⏳ Updating...");
       const contract = await getContract();
       const tx = await contract.updateRecord(Number(id), name, Number(marks));
       await tx.wait();
-      alert("✅ Record updated!");
+      toast.success("✅ Record updated!");
       setStep(3);
     } catch (err) {
-      alert("❌ Error: " + err.message);
+      toast.error("❌ " + err.message);
     }
   };
 
   // ✅ Delete Record
   const deleteRecord = async () => {
     try {
+      toast.info("⏳ Deleting...");
       const contract = await getContract();
       const tx = await contract.deleteRecord(Number(id));
       await tx.wait();
-      alert("🗑️ Record deleted!");
+      toast.success("✅ Record deleted!");
       setStep(3);
     } catch (err) {
-      alert("❌ Error: " + err.message);
+      toast.error("❌ " + err.message);
     }
   };
 
-  // ✅ View All
+  // ✅ View All Records
   const viewAllRecords = async () => {
     try {
       const contract = await getContract();
       const ids = await contract.getAllStudentIds();
       const details = [];
+
       for (const i of ids) {
         const r = await contract.getRecord(Number(i));
         details.push({
@@ -147,41 +163,60 @@ function App() {
           marks: r[2].toString(),
         });
       }
+
       setRecords(details);
-      setStep(4);
+      setShowRecords(true);
     } catch (err) {
-      alert("❌ Error fetching all records: " + err.message);
+      toast.error("❌ Error fetching all records: " + err.message);
     }
   };
 
+  // ✅ Export Excel
+  const exportToExcel = () => {
+    if (records.length === 0) {
+      toast.error("No records to export!");
+      return;
+    }
+
+    const worksheet = XLSX.utils.json_to_sheet(records);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Students");
+
+    const excelBuffer = XLSX.write(workbook, {
+      bookType: "xlsx",
+      type: "array",
+    });
+
+    const blob = new Blob([excelBuffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    saveAs(blob, "student_records.xlsx");
+  };
+
+  // ✅ Hide Records
+  const hideRecords = () => setShowRecords(false);
+
   return (
     <div className="App">
-      {/* 🌈 Step Progress Bar */}
+
       <div className="progress-container">
         {["Connect", "Manage", "View", "Done"].map((label, index) => (
-          <div
-            key={index}
-            className={`step ${step >= index + 1 ? "active" : ""}`}
-          >
+          <div key={index} className={`step ${step >= index + 1 ? "active" : ""}`}>
             <div className="circle">{index + 1}</div>
             <p>{label}</p>
           </div>
         ))}
       </div>
 
-      {/* 🌟 Header */}
       <div className="title">
         <img
           src="https://cdn-icons-png.flaticon.com/512/3135/3135755.png"
           alt="graduation"
           className="icon"
         />
-        <h1 className="gradient-text">
-          Blockchain Based Student Record System
-        </h1>
+        <h1 className="gradient-text">Blockchain Based Student Record System</h1>
       </div>
 
-      {/* 🦊 Wallet */}
       {!account ? (
         <button className="connect-btn" onClick={connectWallet}>
           Connect Wallet
@@ -190,34 +225,27 @@ function App() {
         <button className="connect-btn connected">Connected ✅</button>
       )}
 
-      {/* 🧾 Form */}
       <div className="form">
-        <input
-          placeholder="Student ID"
-          value={id}
-          onChange={(e) => setId(e.target.value)}
-        />
-        <input
-          placeholder="Name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <input
-          placeholder="Marks"
-          value={marks}
-          onChange={(e) => setMarks(e.target.value)}
-        />
+        <input placeholder="Student ID" value={id} onChange={(e) => setId(e.target.value)} />
+        <input placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
+        <input placeholder="Marks" value={marks} onChange={(e) => setMarks(e.target.value)} />
 
         <div className="btns">
-          <button onClick={addRecord}>Add</button>
-          <button onClick={viewRecord}>View</button>
-          <button onClick={updateRecord}>Update</button>
-          <button onClick={deleteRecord}>Delete</button>
-          <button onClick={viewAllRecords}>View All</button>
+          <button className="add" onClick={addRecord}>➕ Add</button>
+          <button className="view" onClick={viewRecord}>🔍 View</button>
+          <button className="update" onClick={updateRecord}>✏️ Update</button>
+          <button className="delete" onClick={deleteRecord}>🗑 Delete</button>
+          <button className="viewAll" onClick={viewAllRecords}>📄 View All</button>
+
+          {showRecords && (
+            <>
+              <button className="viewAll" onClick={hideRecords}>❌ Hide Records</button>
+              <button className="viewAll" onClick={exportToExcel}>📁 Export Excel</button>
+            </>
+          )}
         </div>
 
-        {/* 📋 Display All Records */}
-        {records.length > 0 && (
+        {showRecords && records.length > 0 && (
           <div className="records">
             <h3>All Student Records</h3>
             <table>
@@ -241,8 +269,12 @@ function App() {
           </div>
         )}
       </div>
+
+      <ToastContainer position="top-right" autoClose={2000} />
+
     </div>
   );
 }
 
 export default App;
+
